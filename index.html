@@ -1,0 +1,70 @@
+---
+layout: null
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team repositories of {{ site.org }}</title>
+{% comment %}
+  The overview page: one row for each repository in _data/projects.yml,
+  grouped by project.  Every cell but the first two is a live badge from
+  shields.io, which the reader's browser fetches each time the page is opened,
+  so the page needs publishing again only when the list changes.  site.org and
+  site.repository are added to _config.yml by .github/workflows/publish.yml,
+  which also checks that the page has one row of class "repo" per repository.
+{% endcomment %}
+<style>
+body { margin: 0 auto; max-width: 1280px; padding: 8px 24px 56px; }
+p { max-width: 900px; }
+table, th, td { border: 1px solid black; text-align: center; padding: 4px 10px; border-collapse: collapse; }
+th.l, td.l { text-align: left; }
+th.project { background-color: #e6e6e6; }
+tr.repo:nth-child(odd) { background-color: #f2f2f2; }
+td img { vertical-align: middle; }
+</style>
+</head>
+<body>
+<h1>Team repositories of {{ site.org }}</h1>
+
+<p>One row per team repository, grouped by project. Every badge is live: your
+browser fetches it from shields.io each time this page is opened, and each one
+links to the page on GitHub that explains it. Published
+{{ site.time | date: "%a %-d %b %Y, %H:%M %Z" }}.</p>
+
+{%- assign org = site.org %}
+{%- assign shields = "https://img.shields.io/github" %}
+<table>
+<thead>
+<tr><th class="l">Repository</th><th>Reports</th><th>main</th><th>Open PRs</th><th>Last commit to main</th><th>Commits per week</th></tr>
+</thead>
+{%- for project in site.data.projects %}
+<tbody>
+<tr><th class="l project" colspan="6">{{ project[0] | escape }}</th></tr>
+{%- for name in project[1] %}
+{%- assign repo = org | append: "/" | append: name %}
+{%- assign gh = "https://github.com/" | append: repo %}
+<tr class="repo">
+<td class="l"><a href="{{ gh }}">{{ name | escape }}</a></td>
+<td><a href="https://{{ org | downcase }}.github.io/{{ name }}/">site</a></td>
+<td><a href="{{ gh }}/commits/main"><img alt="Checks of the newest commit on main of {{ name | escape }}" src="{{ shields }}/check-runs/{{ repo }}/main?label="></a></td>
+<td><a href="{{ gh }}/pulls"><img alt="Open pull requests of {{ name | escape }}" src="{{ shields }}/issues-pr/{{ repo }}?label="></a></td>
+<td><a href="{{ gh }}/commits/main"><img alt="Last commit to main of {{ name | escape }}" src="{{ shields }}/last-commit/{{ repo }}/main?label="></a></td>
+<td><a href="{{ gh }}/graphs/commit-activity"><img alt="Commits per week of {{ name | escape }}" src="{{ shields }}/commit-activity/w/{{ repo }}?label="></a></td>
+</tr>
+{%- endfor %}
+</tbody>
+{%- endfor %}
+</table>
+
+<p>"main" is the checks of the newest commit on main of each repository. A
+workflow that did not run for that commit, because the commit did not touch its
+files, is not counted. "Reports" opens the team's own index page, with its
+reports and the status of its pull requests.</p>
+
+<p>The list of repositories is in
+<a href="https://github.com/{{ site.repository }}/blob/main/_data/projects.yml">_data/projects.yml</a>;
+a change to it publishes this page again.</p>
+</body>
+</html>

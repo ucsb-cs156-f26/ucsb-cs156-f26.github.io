@@ -1,0 +1,96 @@
+# Publishes the overview page of this organization's team repositories,
+# https://<organization>.github.io/, to GitHub Pages.  The repositories are
+# listed in _data/projects.yml.  Every status on the page is a live badge, so
+# the page needs publishing again only when that list or the page changes.
+#
+# Pages must be set to build from GitHub Actions (Settings > Pages > Source).
+
+name: Publish the overview page
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time; a newer one waits rather than cancelling a deploy.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # A misspelt name would give a row of "repo not found" badges, so a
+      # name that is not a repository of this organization fails the run
+      # before anything is published.
+      - name: Check that every listed repository exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORG: ${{ github.repository_owner }}
+        run: |
+          ruby -ryaml -e '
+            file = "_data/projects.yml"
+            projects = YAML.safe_load(File.read(file))
+            abort "#{file}: expected each project followed by a list of its repositories" unless projects.is_a?(Hash)
+            projects.each do |project, repos|
+              unless repos.is_a?(Array) && repos.all? { |r| r.is_a?(String) }
+                abort "#{file}: #{project}: expected a list of repository names"
+              end
+              repos.each { |r| puts "#{project} #{r}" }
+            end' > "${RUNNER_TEMP}/repos.txt"
+          missing=0
+          while read -r project repo; do
+            if gh api "repos/${ORG}/${repo}" --silent; then
+              echo "${project}: ${repo}"
+            else
+              echo "::error file=_data/projects.yml::${project}: ${ORG}/${repo} is not a repository"
+              missing=$((missing + 1))
+            fi
+          done < "${RUNNER_TEMP}/repos.txt"
+          echo "$(wc -l < "${RUNNER_TEMP}/repos.txt") repositories listed, ${missing} not found"
+          [ "${missing}" -eq 0 ]
+
+      - name: Add the organization and this repository to _config.yml
+        env:
+          ORG: ${{ github.repository_owner }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          {
+            echo "org: ${ORG}"
+            echo "repository: ${REPOSITORY}"
+          } >> _config.yml
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+
+      - name: Check that the page has a row for each repository
+        run: |
+          expected=$(wc -l < "${RUNNER_TEMP}/repos.txt")
+          rows=$(grep -c '<tr class="repo">' _site/index.html || true)
+          echo "${rows} rows for ${expected} repositories"
+          [ "${rows}" -eq "${expected}" ]
+
+      - uses: actions/upload-pages-artifact@v5
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

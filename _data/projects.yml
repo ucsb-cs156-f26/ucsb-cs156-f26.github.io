@@ -1,0 +1,29 @@
+# The team repositories on this organization's overview page
+# (https://<organization>.github.io/), grouped by project.  Each project is
+# followed by its repositories in this organization, in the order the page
+# shows them.  A push to main publishes the page again; the workflow fails if
+# a repository listed here does not exist.
+proj-courses:
+  - proj-courses-f26-01
+  - proj-courses-f26-02
+  - proj-courses-f26-03
+  - proj-courses-f26-04
+proj-dining:
+  - proj-dining-f26-05
+  - proj-dining-f26-06
+  - proj-dining-f26-07
+  - proj-dining-f26-08
+proj-dining-caching-proxy:
+  - proj-dining-caching-proxy-f26-05
+  - proj-dining-caching-proxy-f26-06
+  - proj-dining-caching-proxy-f26-07
+  - proj-dining-caching-proxy-f26-08
+proj-frontiers:
+  - proj-frontiers-f26-09
+  - proj-frontiers-f26-10
+  - proj-frontiers-f26-11
+  - proj-frontiers-f26-12
+proj-happycows:
+  - proj-happycows-f26-13
+  - proj-happycows-f26-14
+  - proj-happycows-f26-15

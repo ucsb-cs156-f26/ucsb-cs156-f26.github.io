@@ -1,0 +1,12 @@
+# Settings for the overview page, index.html.  The workflow
+# (.github/workflows/publish.yml) adds two settings below the last line:
+#
+#   org          the organization, e.g. ucsb-cs156-f26 (this repository's owner)
+#   repository   this repository, e.g. ucsb-cs156-f26/ucsb-cs156-f26.github.io
+#
+# The list of repositories is in _data/projects.yml.
+
+# The publish time on the page is in Pacific time; Jekyll sets TZ from this.
+timezone: America/Los_Angeles
+exclude:
+  - README.md
