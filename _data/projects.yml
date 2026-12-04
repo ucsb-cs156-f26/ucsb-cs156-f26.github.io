@@ -1,29 +1,71 @@
 # The team repositories on this organization's overview page
 # (https://<organization>.github.io/), grouped by project.  Each project is
 # followed by its repositories in this organization, in the order the page
-# shows them.  A push to main publishes the page again; the workflow fails if
-# a repository listed here does not exist.
+# shows them.  A repository is a mapping with its name and the URLs of its
+# prod and qa deployments (no trailing slash: the page appends
+# /api/systemInfo, whose commitId is the commit the deployment runs).  A
+# repository without deployments may be listed as a plain name.  A push to
+# main publishes the page again; the workflow fails if a repository listed
+# here does not exist, or if a prod or qa value is not an https URL.
 proj-courses:
-  - proj-courses-f26-01
-  - proj-courses-f26-02
-  - proj-courses-f26-03
-  - proj-courses-f26-04
+  - name: proj-courses-f26-01
+    prod: https://courses.dokku-01.cs.ucsb.edu
+    qa: https://courses-qa.dokku-01.cs.ucsb.edu
+  - name: proj-courses-f26-02
+    prod: https://courses.dokku-02.cs.ucsb.edu
+    qa: https://courses-qa.dokku-02.cs.ucsb.edu
+  - name: proj-courses-f26-03
+    prod: https://courses.dokku-03.cs.ucsb.edu
+    qa: https://courses-qa.dokku-03.cs.ucsb.edu
+  - name: proj-courses-f26-04
+    prod: https://courses.dokku-04.cs.ucsb.edu
+    qa: https://courses-qa.dokku-04.cs.ucsb.edu
 proj-dining:
-  - proj-dining-f26-05
-  - proj-dining-f26-06
-  - proj-dining-f26-07
-  - proj-dining-f26-08
+  - name: proj-dining-f26-05
+    prod: https://dining.dokku-05.cs.ucsb.edu
+    qa: https://dining-qa.dokku-05.cs.ucsb.edu
+  - name: proj-dining-f26-06
+    prod: https://dining.dokku-06.cs.ucsb.edu
+    qa: https://dining-qa.dokku-06.cs.ucsb.edu
+  - name: proj-dining-f26-07
+    prod: https://dining.dokku-07.cs.ucsb.edu
+    qa: https://dining-qa.dokku-07.cs.ucsb.edu
+  - name: proj-dining-f26-08
+    prod: https://dining.dokku-08.cs.ucsb.edu
+    qa: https://dining-qa.dokku-08.cs.ucsb.edu
 proj-dining-caching-proxy:
-  - proj-dining-caching-proxy-f26-05
-  - proj-dining-caching-proxy-f26-06
-  - proj-dining-caching-proxy-f26-07
-  - proj-dining-caching-proxy-f26-08
+  - name: proj-dining-caching-proxy-f26-05
+    prod: https://dining-caching-proxy.dokku-05.cs.ucsb.edu
+    qa: https://dining-caching-proxy-qa.dokku-05.cs.ucsb.edu
+  - name: proj-dining-caching-proxy-f26-06
+    prod: https://dining-caching-proxy.dokku-06.cs.ucsb.edu
+    qa: https://dining-caching-proxy-qa.dokku-06.cs.ucsb.edu
+  - name: proj-dining-caching-proxy-f26-07
+    prod: https://dining-caching-proxy.dokku-07.cs.ucsb.edu
+    qa: https://dining-caching-proxy-qa.dokku-07.cs.ucsb.edu
+  - name: proj-dining-caching-proxy-f26-08
+    prod: https://dining-caching-proxy.dokku-08.cs.ucsb.edu
+    qa: https://dining-caching-proxy-qa.dokku-08.cs.ucsb.edu
 proj-frontiers:
-  - proj-frontiers-f26-09
-  - proj-frontiers-f26-10
-  - proj-frontiers-f26-11
-  - proj-frontiers-f26-12
+  - name: proj-frontiers-f26-09
+    prod: https://frontiers.dokku-09.cs.ucsb.edu
+    qa: https://frontiers-qa.dokku-09.cs.ucsb.edu
+  - name: proj-frontiers-f26-10
+    prod: https://frontiers.dokku-10.cs.ucsb.edu
+    qa: https://frontiers-qa.dokku-10.cs.ucsb.edu
+  - name: proj-frontiers-f26-11
+    prod: https://frontiers.dokku-11.cs.ucsb.edu
+    qa: https://frontiers-qa.dokku-11.cs.ucsb.edu
+  - name: proj-frontiers-f26-12
+    prod: https://frontiers.dokku-12.cs.ucsb.edu
+    qa: https://frontiers-qa.dokku-12.cs.ucsb.edu
 proj-happycows:
-  - proj-happycows-f26-13
-  - proj-happycows-f26-14
-  - proj-happycows-f26-15
+  - name: proj-happycows-f26-13
+    prod: https://happycows.dokku-13.cs.ucsb.edu
+    qa: https://happycows-qa.dokku-13.cs.ucsb.edu
+  - name: proj-happycows-f26-14
+    prod: https://happycows.dokku-14.cs.ucsb.edu
+    qa: https://happycows-qa.dokku-14.cs.ucsb.edu
+  - name: proj-happycows-f26-15
+    prod: https://happycows.dokku-15.cs.ucsb.edu
+    qa: https://happycows-qa.dokku-15.cs.ucsb.edu
