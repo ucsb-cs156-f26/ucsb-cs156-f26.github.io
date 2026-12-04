@@ -9,11 +9,13 @@ layout: null
 <title>Team repositories of {{ site.org }}</title>
 {% comment %}
   The overview page: one row for each repository in _data/projects.yml,
-  grouped by project.  Every cell but the first two is a live badge from
-  shields.io, which the reader's browser fetches each time the page is opened,
-  so the page needs publishing again only when the list changes.  site.org and
-  site.repository are added to _config.yml by .github/workflows/publish.yml,
-  which also checks that the page has one row of class "repo" per repository.
+  grouped by project.  Every cell but the first two and "main SHA" is a live
+  badge from shields.io, which the reader's browser fetches each time the page
+  is opened; "main SHA" is filled in by the script at the end of the page,
+  from the GitHub API.  So the page needs publishing again only when the list
+  changes.  site.org and site.repository are added to _config.yml by
+  .github/workflows/publish.yml, which also checks that the page has one row
+  of class "repo" per repository.
 {% endcomment %}
 <style>
 body { margin: 0 auto; max-width: 1280px; padding: 8px 24px 56px; }
@@ -23,6 +25,8 @@ th.l, td.l { text-align: left; }
 th.project { background-color: #e6e6e6; }
 tr.repo:nth-child(odd) { background-color: #f2f2f2; }
 td img { vertical-align: middle; }
+td.sha a { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+td.sha a.unavailable { font-family: inherit; font-size: 0.85em; color: #666; }
 </style>
 </head>
 <body>
@@ -30,41 +34,97 @@ td img { vertical-align: middle; }
 
 <p>One row per team repository, grouped by project. Every badge is live: your
 browser fetches it from shields.io each time this page is opened, and each one
-links to the page on GitHub that explains it. Published
+links to the page that explains it. Published
 {{ site.time | date: "%a %-d %b %Y, %H:%M %Z" }}.</p>
 
 {%- assign org = site.org %}
-{%- assign shields = "https://img.shields.io/github" %}
+{%- assign shields = "https://img.shields.io" %}
 <table>
 <thead>
-<tr><th class="l">Repository</th><th>Reports</th><th>main</th><th>Open PRs</th><th>Last commit to main</th><th>Commits per week</th></tr>
+<tr><th class="l">Repository</th><th>Reports</th><th>main status</th><th>main SHA</th><th>prod SHA</th><th>qa SHA</th><th>Open PRs</th><th>Last commit to main</th><th>Commits per week</th></tr>
 </thead>
 {%- for project in site.data.projects %}
 <tbody>
-<tr><th class="l project" colspan="6">{{ project[0] | escape }}</th></tr>
-{%- for name in project[1] %}
+<tr><th class="l project" colspan="9">{{ project[0] | escape }}</th></tr>
+{%- for item in project[1] %}
+{%- comment %} An item is a mapping with name, prod and qa, or a plain name. {% endcomment %}
+{%- if item.name %}{% assign name = item.name %}{% else %}{% assign name = item %}{% endif %}
 {%- assign repo = org | append: "/" | append: name %}
 {%- assign gh = "https://github.com/" | append: repo %}
 <tr class="repo">
 <td class="l"><a href="{{ gh }}">{{ name | escape }}</a></td>
 <td><a href="https://{{ org | downcase }}.github.io/{{ name }}/">site</a></td>
-<td><a href="{{ gh }}/commits/main"><img alt="Checks of the newest commit on main of {{ name | escape }}" src="{{ shields }}/check-runs/{{ repo }}/main?label="></a></td>
-<td><a href="{{ gh }}/pulls"><img alt="Open pull requests of {{ name | escape }}" src="{{ shields }}/issues-pr/{{ repo }}?label="></a></td>
-<td><a href="{{ gh }}/commits/main"><img alt="Last commit to main of {{ name | escape }}" src="{{ shields }}/last-commit/{{ repo }}/main?label="></a></td>
-<td><a href="{{ gh }}/graphs/commit-activity"><img alt="Commits per week of {{ name | escape }}" src="{{ shields }}/commit-activity/w/{{ repo }}?label="></a></td>
+<td><a href="{{ gh }}/commits/main"><img alt="Checks of the newest commit on main of {{ name | escape }}" src="{{ shields }}/github/check-runs/{{ repo }}/main?label="></a></td>
+<td class="sha" data-repo="{{ repo }}"><a href="{{ gh }}/commits/main" class="unavailable" title="Asking the GitHub API for the newest commit on main">&hellip;</a></td>
+<td>{% if item.prod %}<a href="{{ item.prod }}"><img alt="Commit deployed to prod of {{ name | escape }}" src="{{ shields }}/badge/dynamic/json?url={{ item.prod | append: '/api/systemInfo' | url_encode }}&amp;query=%24.commitId&amp;label="></a>{% endif %}</td>
+<td>{% if item.qa %}<a href="{{ item.qa }}"><img alt="Commit deployed to qa of {{ name | escape }}" src="{{ shields }}/badge/dynamic/json?url={{ item.qa | append: '/api/systemInfo' | url_encode }}&amp;query=%24.commitId&amp;label="></a>{% endif %}</td>
+<td><a href="{{ gh }}/pulls"><img alt="Open pull requests of {{ name | escape }}" src="{{ shields }}/github/issues-pr/{{ repo }}?label="></a></td>
+<td><a href="{{ gh }}/commits/main"><img alt="Last commit to main of {{ name | escape }}" src="{{ shields }}/github/last-commit/{{ repo }}/main?label="></a></td>
+<td><a href="{{ gh }}/graphs/commit-activity"><img alt="Commits per week of {{ name | escape }}" src="{{ shields }}/github/commit-activity/w/{{ repo }}?label="></a></td>
 </tr>
 {%- endfor %}
 </tbody>
 {%- endfor %}
 </table>
 
-<p>"main" is the checks of the newest commit on main of each repository. A
-workflow that did not run for that commit, because the commit did not touch its
-files, is not counted. "Reports" opens the team's own index page, with its
+<p>"main status" is the checks of the newest commit on main of each repository.
+A workflow that did not run for that commit, because the commit did not touch
+its files, is not counted. "Reports" opens the team's own index page, with its
 reports and the status of its pull requests.</p>
 
-<p>The list of repositories is in
+<p>"main SHA" is the newest commit on main, which your browser asks the GitHub
+API for when the page is opened; it links to the commit. The API answers a
+browser that is not signed in 60 times an hour, so the cell may say "rate
+limited" after a few reloads from the same address. "prod SHA" and "qa SHA" are
+the commit that each deployment reports at <code>/api/systemInfo</code>, and
+link to the deployment's home page; "inaccessible" means the app did not
+answer shields.io. When the three differ, main has not been deployed to that
+environment.</p>
+
+<p>The list of repositories, with the prod and qa URL of each, is in
 <a href="https://github.com/{{ site.repository }}/blob/main/_data/projects.yml">_data/projects.yml</a>;
 a change to it publishes this page again.</p>
+
+<script>
+// Fills the "main SHA" cells with the newest commit on main of each
+// repository, from the GitHub API.  A browser that is not signed in may make
+// 60 requests an hour; the browser caches each answer for a minute, and after
+// that a reload mostly gets "304 Not Modified", which does not count.
+(function () {
+  var cells = document.querySelectorAll("td.sha[data-repo]");
+  Array.prototype.forEach.call(cells, function (cell) {
+    var repo = cell.getAttribute("data-repo");
+    var link = cell.querySelector("a");
+    function unavailable(text, title) {
+      link.textContent = text;
+      link.title = title;
+      link.className = "unavailable";
+    }
+    fetch("https://api.github.com/repos/" + repo + "/commits/main",
+          { headers: { Accept: "application/vnd.github.sha" } })
+      .then(function (response) {
+        if (response.ok) {
+          return response.text().then(function (sha) {
+            sha = sha.trim();
+            if (!/^[0-9a-f]{40}$/.test(sha)) { throw new Error("unexpected answer " + JSON.stringify(sha)); }
+            link.href = "https://github.com/" + repo + "/commit/" + sha;
+            link.textContent = sha.slice(0, 7);
+            link.title = "Newest commit on main: " + sha;
+            link.className = "";
+          });
+        }
+        if (response.headers.get("X-RateLimit-Remaining") === "0") {
+          var reset = new Date(Number(response.headers.get("X-RateLimit-Reset")) * 1000);
+          unavailable("rate limited", "The GitHub API allows this address 60 requests an hour; it resets at " + reset.toLocaleTimeString());
+        } else {
+          unavailable("HTTP " + response.status, "The GitHub API answered " + response.status + " for " + repo);
+        }
+      })
+      .catch(function (error) {
+        unavailable("unavailable", "Could not get the newest commit on main from the GitHub API: " + error.message);
+      });
+  });
+})();
+</script>
 </body>
 </html>
