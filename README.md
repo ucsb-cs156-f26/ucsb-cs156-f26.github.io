@@ -44,16 +44,21 @@ the page does not need publishing again to stay current. The "prod SHA" and
 "qa SHA" badges are shields.io's dynamic JSON badge, which reads `commitId`
 from `/api/systemInfo` on shields.io's servers (the apps send no CORS headers,
 so the browser could not read it itself). The "main SHA" column is not a
-badge: a script in the page asks the GitHub API for the newest commit on main
-of each repository. The API answers a browser that is not signed in 60 times an
-hour per address; the cell says "rate limited" when that runs out.
+badge: a script in the page reads `https://<organization>.github.io/<repo>/main.json`,
+which workflow `01-gh-pages-pr-table` of ucsb-cs156/workflows publishes on each
+team's site on every push to main (ucsb-cs156/workflows#116). It is on this
+page's own origin, so there is no CORS and no GitHub API rate limit; a site
+that has not run that workflow since the file was introduced shows "not
+published". The same script fetches each prod and qa badge as text, compares
+the SHA in it with main, and adds ✅ when they are the same and ❌ when main has
+moved on; no mark when either could not be read.
 
 ## Files
 
 | File | What it is |
 |---|---|
 | `_data/projects.yml` | The projects and their team repositories, with the prod and qa URL of each. |
-| `index.html` | The page (Jekyll), with the script that fills the "main SHA" column. |
+| `index.html` | The page (Jekyll), with the script that fills the "main SHA" column and marks the deployed SHAs. |
 | `_config.yml` | Jekyll settings. The workflow adds the organization's name. |
 | `.github/workflows/publish.yml` | Checks the list, builds the page and publishes it to GitHub Pages. |
 
