@@ -11,9 +11,11 @@ layout: null
   The overview page: one row for each repository in _data/projects.yml,
   grouped by project.  Every cell but the first two and "main SHA" is a live
   badge from shields.io, which the reader's browser fetches each time the page
-  is opened; "main SHA" is filled in by the script at the end of the page,
-  from the GitHub API.  So the page needs publishing again only when the list
-  changes.  site.org and site.repository are added to _config.yml by
+  is opened.  The script at the end of the page fills in "main SHA" from the
+  main.json that workflow 01 of ucsb-cs156/workflows publishes on each team's
+  own site (same origin as this page), and marks each prod and qa SHA with a
+  check or a cross against it.  So the page needs publishing again only when
+  the list changes.  site.org and site.repository are added to _config.yml by
   .github/workflows/publish.yml, which also checks that the page has one row
   of class "repo" per repository.
 {% endcomment %}
@@ -27,6 +29,7 @@ tr.repo:nth-child(odd) { background-color: #f2f2f2; }
 td img { vertical-align: middle; }
 td.sha a { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 td.sha a.unavailable { font-family: inherit; font-size: 0.85em; color: #666; }
+td .mark { margin-left: 4px; cursor: help; }
 </style>
 </head>
 <body>
@@ -55,9 +58,9 @@ links to the page that explains it. Published
 <td class="l"><a href="{{ gh }}">{{ name | escape }}</a></td>
 <td><a href="https://{{ org | downcase }}.github.io/{{ name }}/">site</a></td>
 <td><a href="{{ gh }}/commits/main"><img alt="Checks of the newest commit on main of {{ name | escape }}" src="{{ shields }}/github/check-runs/{{ repo }}/main?label="></a></td>
-<td class="sha" data-repo="{{ repo }}"><a href="{{ gh }}/commits/main" class="unavailable" title="Asking the GitHub API for the newest commit on main">&hellip;</a></td>
-<td>{% if item.prod %}<a href="{{ item.prod }}"><img alt="Commit deployed to prod of {{ name | escape }}" src="{{ shields }}/badge/dynamic/json?url={{ item.prod | append: '/api/systemInfo' | url_encode }}&amp;query=%24.commitId&amp;label="></a>{% endif %}</td>
-<td>{% if item.qa %}<a href="{{ item.qa }}"><img alt="Commit deployed to qa of {{ name | escape }}" src="{{ shields }}/badge/dynamic/json?url={{ item.qa | append: '/api/systemInfo' | url_encode }}&amp;query=%24.commitId&amp;label="></a>{% endif %}</td>
+<td class="sha" data-repo="{{ repo }}" data-main-json="https://{{ org | downcase }}.github.io/{{ name }}/main.json"><a href="{{ gh }}/commits/main" class="unavailable" title="Reading the newest commit on main from the team's site">&hellip;</a></td>
+<td class="deployed" data-env="prod">{% if item.prod %}<a href="{{ item.prod }}"><img alt="Commit deployed to prod of {{ name | escape }}" src="{{ shields }}/badge/dynamic/json?url={{ item.prod | append: '/api/systemInfo' | url_encode }}&amp;query=%24.commitId&amp;label="></a>{% endif %}</td>
+<td class="deployed" data-env="qa">{% if item.qa %}<a href="{{ item.qa }}"><img alt="Commit deployed to qa of {{ name | escape }}" src="{{ shields }}/badge/dynamic/json?url={{ item.qa | append: '/api/systemInfo' | url_encode }}&amp;query=%24.commitId&amp;label="></a>{% endif %}</td>
 <td><a href="{{ gh }}/pulls"><img alt="Open pull requests of {{ name | escape }}" src="{{ shields }}/github/issues-pr/{{ repo }}?label="></a></td>
 <td><a href="{{ gh }}/commits/main"><img alt="Last commit to main of {{ name | escape }}" src="{{ shields }}/github/last-commit/{{ repo }}/main?label="></a></td>
 <td><a href="{{ gh }}/graphs/commit-activity"><img alt="Commits per week of {{ name | escape }}" src="{{ shields }}/github/commit-activity/w/{{ repo }}?label="></a></td>
@@ -72,57 +75,99 @@ A workflow that did not run for that commit, because the commit did not touch
 its files, is not counted. "Reports" opens the team's own index page, with its
 reports and the status of its pull requests.</p>
 
-<p>"main SHA" is the newest commit on main, which your browser asks the GitHub
-API for when the page is opened; it links to the commit. The API answers a
-browser that is not signed in 60 times an hour, so the cell may say "rate
-limited" after a few reloads from the same address. "prod SHA" and "qa SHA" are
-the commit that each deployment reports at <code>/api/systemInfo</code>, and
-link to the deployment's home page; "inaccessible" means the app did not
-answer shields.io. When the three differ, main has not been deployed to that
-environment.</p>
+<p>"main SHA" is the newest commit on main, read from the
+<code>main.json</code> that the team's own site publishes on every push to
+main (workflow 01 of ucsb-cs156/workflows); it links to the commit. "not
+published" means that site has no <code>main.json</code> yet: it appears the
+next time that workflow runs there. "prod SHA" and "qa SHA" are the commit
+that each deployment reports at <code>/api/systemInfo</code>, and link to the
+deployment's home page; "inaccessible" means the app did not answer
+shields.io. A ✅ after a deployed SHA means it is the newest commit on main; a
+❌ means main has moved on and has not been deployed there. No mark means one
+of the two could not be read.</p>
 
 <p>The list of repositories, with the prod and qa URL of each, is in
 <a href="https://github.com/{{ site.repository }}/blob/main/_data/projects.yml">_data/projects.yml</a>;
 a change to it publishes this page again.</p>
 
 <script>
-// Fills the "main SHA" cells with the newest commit on main of each
-// repository, from the GitHub API.  A browser that is not signed in may make
-// 60 requests an hour; the browser caches each answer for a minute, and after
-// that a reload mostly gets "304 Not Modified", which does not count.
+// Fills the "main SHA" cells from the main.json of each team's site, and marks
+// each prod and qa SHA with a check or a cross against it.
+//
+// main.json is on this page's own origin, so there is no CORS and no GitHub
+// API rate limit.  GitHub Pages serves it with a 10-minute cache; "no-cache"
+// makes the browser revalidate, which Pages answers with 304 when unchanged.
+//
+// A deployed SHA is a shields.io badge, an image, so to compare it the script
+// fetches the same badge as text (shields.io allows that) and reads its title.
 (function () {
-  var cells = document.querySelectorAll("td.sha[data-repo]");
-  Array.prototype.forEach.call(cells, function (cell) {
-    var repo = cell.getAttribute("data-repo");
+  var MARKS = { same: "✅", differs: "❌" };
+
+  function badgeText(src) {
+    return fetch(src).then(function (response) {
+      if (!response.ok) { throw new Error("shields.io answered " + response.status); }
+      return response.text();
+    }).then(function (svg) {
+      var match = /<title>([^<]*)<\/title>/.exec(svg);
+      if (!match) { throw new Error("no title in the badge"); }
+      return match[1].trim();
+    });
+  }
+
+  function mainSha(cell) {
     var link = cell.querySelector("a");
+    var repo = cell.getAttribute("data-repo");
     function unavailable(text, title) {
       link.textContent = text;
       link.title = title;
       link.className = "unavailable";
+      return null;
     }
-    fetch("https://api.github.com/repos/" + repo + "/commits/main",
-          { headers: { Accept: "application/vnd.github.sha" } })
+    return fetch(cell.getAttribute("data-main-json"), { cache: "no-cache" })
       .then(function (response) {
-        if (response.ok) {
-          return response.text().then(function (sha) {
-            sha = sha.trim();
-            if (!/^[0-9a-f]{40}$/.test(sha)) { throw new Error("unexpected answer " + JSON.stringify(sha)); }
-            link.href = "https://github.com/" + repo + "/commit/" + sha;
-            link.textContent = sha.slice(0, 7);
-            link.title = "Newest commit on main: " + sha;
-            link.className = "";
-          });
+        if (response.status === 404) {
+          return unavailable("not published", "The site of " + repo + " has no main.json yet; it appears the next time workflow 01 runs there (a push to main, or a run from the Actions tab).");
         }
-        if (response.headers.get("X-RateLimit-Remaining") === "0") {
-          var reset = new Date(Number(response.headers.get("X-RateLimit-Reset")) * 1000);
-          unavailable("rate limited", "The GitHub API allows this address 60 requests an hour; it resets at " + reset.toLocaleTimeString());
-        } else {
-          unavailable("HTTP " + response.status, "The GitHub API answered " + response.status + " for " + repo);
-        }
+        if (!response.ok) { throw new Error("the site answered " + response.status); }
+        return response.json().then(function (data) {
+          var sha = String(data.sha || "");
+          if (!/^[0-9a-f]{40}$/.test(sha)) { throw new Error("unexpected main.json " + JSON.stringify(data)); }
+          link.href = "https://github.com/" + repo + "/commit/" + sha;
+          link.textContent = sha.slice(0, 7);
+          link.title = "Newest commit on main: " + sha + ", as published " + (data.published || "at an unknown time");
+          link.className = "";
+          return sha;
+        });
       })
       .catch(function (error) {
-        unavailable("unavailable", "Could not get the newest commit on main from the GitHub API: " + error.message);
+        return unavailable("unavailable", "Could not read main.json from the site of " + repo + ": " + error.message);
       });
+  }
+
+  function mark(cell, sha, deployed) {
+    var img = cell.querySelector("img");
+    if (!img) { return; }
+    badgeText(img.src).then(function (text) {
+      if (!sha || !/^[0-9a-f]{7,40}$/.test(text)) { return; }
+      var same = sha.indexOf(text) === 0;
+      var env = cell.getAttribute("data-env");
+      var span = document.createElement("span");
+      span.className = "mark";
+      span.textContent = same ? MARKS.same : MARKS.differs;
+      span.title = same ? env + " runs the newest commit on main"
+                        : env + " runs " + text + "; the newest commit on main is " + sha.slice(0, 7);
+      cell.appendChild(span);
+    }).catch(function () { /* no mark when the badge cannot be read */ });
+  }
+
+  var rows = document.querySelectorAll("tr.repo");
+  Array.prototype.forEach.call(rows, function (row) {
+    var shaCell = row.querySelector("td.sha[data-main-json]");
+    if (!shaCell) { return; }
+    var sha = mainSha(shaCell);
+    Array.prototype.forEach.call(row.querySelectorAll("td.deployed"), function (cell) {
+      sha.then(function (value) { mark(cell, value, cell.getAttribute("data-env")); });
+    });
   });
 })();
 </script>
